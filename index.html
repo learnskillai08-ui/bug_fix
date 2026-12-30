@@ -13,6 +13,9 @@
   #drop { border: 2px dashed #9aa8b6; border-radius: 10px; padding: 18px; text-align: center;
           background: #fff; margin-bottom: 20px; cursor: pointer; }
   #drop.over { border-color: #1b7f4b; background: #eefaf3; }
+  #tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .tile { background: #fff; border-radius: 10px; padding: 14px 16px; }
+  .tile b { display: block; font-size: 26px; } .tile span { font-size: 12px; color: #5b6b7b; }
   .car { background: #fff; border-radius: 10px; padding: 12px 16px; margin-bottom: 10px;
          display: grid; grid-template-columns: 110px 1fr 120px; gap: 14px; align-items: center; }
   .id { font-weight: 600; }
@@ -36,6 +39,7 @@
 <main>
   <div id="drop">Drop a fleet JSON file here (or click) to check your own cars. Showing the sample fleet.
     <input id="file" type="file" accept=".json,application/json" hidden></div>
+  <div id="tiles"></div>
   <div id="error"></div>
   <div id="cars"></div>
 </main>
@@ -43,12 +47,29 @@
 <script>
 const LABEL = { ok: "OK", watch: "WATCH", due: "SERVICE DUE", unknown: "NO READING" };
 
-async function load(fleet) {
+async function call(path, fleet) {
   const opts = fleet ? { method: "POST", body: JSON.stringify(fleet) } : {};
-  const res = await fetch("/api/fleet", opts);
-  const data = await res.json();
-  document.getElementById("error").textContent = res.ok ? "" : data.error;
-  if (res.ok) render(data);
+  const res = await fetch(path, opts);
+  return { ok: res.ok, data: await res.json() };
+}
+
+async function load(fleet) {
+  const [cars, summary] = await Promise.all([call("/api/fleet", fleet), call("/api/summary", fleet)]);
+  document.getElementById("error").textContent = cars.ok ? "" : cars.data.error;
+  if (cars.ok && summary.ok) { render(cars.data); renderTiles(summary.data); }
+}
+
+function renderTiles(s) {
+  const tiles = document.getElementById("tiles");
+  tiles.replaceChildren();
+  for (const [value, label] of [[s.count, "cars in fleet"], [s.due, "due for service"],
+                                [s.average_wear.toFixed(1) + "%", "average wear (cars with a reading)"]]) {
+    const t = document.createElement("div");
+    t.className = "tile";
+    t.append(Object.assign(document.createElement("b"), { textContent: value }),
+             Object.assign(document.createElement("span"), { textContent: label }));
+    tiles.appendChild(t);
+  }
 }
 
 function render(data) {

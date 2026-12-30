@@ -9,7 +9,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from fleet_report import car_wear
+from fleet_report import car_wear, fleet_summary
 from km_wachter import needs_service, SERVICE_INTERVAL_KM, WARN_AT_PERCENT
 
 HERE = Path(__file__).parent
@@ -36,6 +36,14 @@ def fleet_view(fleet: list[dict]) -> dict:
         "cars": cars,
         "rules": {"service_interval_km": SERVICE_INTERVAL_KM, "warn_at_percent": WARN_AT_PERCENT},
     }
+
+
+def summary_view(fleet: list[dict]) -> dict:
+    """Return the real nightly-report numbers plus the ids of the cars that are due."""
+    return {**fleet_summary(fleet), "due_ids": [c["id"] for c in fleet if needs_service(c)]}
+
+
+VIEWS = {"/api/fleet": fleet_view, "/api/summary": summary_view}
 
 
 def load_sample() -> list[dict]:
@@ -65,13 +73,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path == "/":
             self._send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
-        elif self.path == "/api/fleet":
-            self._json(200, fleet_view(load_sample()))
+        elif self.path in VIEWS:
+            self._json(200, VIEWS[self.path](load_sample()))
         else:
             self._json(404, {"error": "not found"})
 
     def do_POST(self) -> None:
-        if self.path != "/api/fleet":
+        if self.path not in VIEWS:
             self._json(404, {"error": "not found"})
             return
         try:
@@ -82,7 +90,7 @@ class Handler(BaseHTTPRequestHandler):
         if not valid_fleet(data):
             self._json(400, {"error": "expected a list of cars, each with an id and a numeric odometer"})
             return
-        self._json(200, fleet_view(data))
+        self._json(200, VIEWS[self.path](data))
 
 
 def main() -> None:
