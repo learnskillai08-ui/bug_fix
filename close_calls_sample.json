@@ -1,0 +1,8 @@
+[
+  {"car_id": "VOS-1902", "kind": "pedestrian", "distance_m": 6.5, "speed_kmh": 38, "time": "2026-12-21 07:42", "simulated": true},
+  {"car_id": "VOS-1902", "kind": "animal", "distance_m": 9.0, "speed_kmh": 52, "time": "2026-12-23 05:58", "simulated": true},
+  {"car_id": "VOS-1902", "kind": "cyclist", "distance_m": 3.0, "speed_kmh": 30, "time": "2026-12-27 17:15", "simulated": true},
+  {"car_id": "VOS-4471", "kind": "pedestrian", "distance_m": 7.0, "speed_kmh": 45, "time": "2026-12-22 18:03", "simulated": true},
+  {"car_id": "VOS-6605", "kind": "animal", "distance_m": 11.0, "speed_kmh": 70, "time": "2026-12-25 22:30", "simulated": true},
+  {"car_id": "VOS-2210", "kind": "pedestrian", "distance_m": 14.0, "speed_kmh": 25, "time": "2026-12-26 12:10", "simulated": true}
+]

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FleetPulse - KM-Waechter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #1d2733; margin: 0; }
+  header { background: #12263a; color: #fff; padding: 18px 28px; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; opacity: .75; font-size: 13px; }
+  main { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+  #drop { border: 2px dashed #9aa8b6; border-radius: 10px; padding: 18px; text-align: center;
+          background: #fff; margin-bottom: 20px; cursor: pointer; }
+  #drop.over { border-color: #1b7f4b; background: #eefaf3; }
+  #tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .tile { background: #fff; border-radius: 10px; padding: 14px 16px; }
+  .tile b { display: block; font-size: 26px; } .tile span { font-size: 12px; color: #5b6b7b; }
+  .car { background: #fff; border-radius: 10px; padding: 12px 16px; margin-bottom: 10px;
+         display: grid; grid-template-columns: 110px 1fr 120px; gap: 14px; align-items: center; }
+  .id { font-weight: 600; }
+  .track { background: #e3e8ed; border-radius: 6px; height: 16px; overflow: hidden; }
+  .fill { height: 100%; }
+  .ok .fill { background: #1b9e5a; } .watch .fill { background: #e8a317; }
+  .due .fill { background: #d63a3a; } .unknown .fill { background: #9aa8b6; }
+  .badge { text-align: center; font-size: 12px; font-weight: 700; border-radius: 12px; padding: 4px 8px; color: #fff; }
+  .ok .badge { background: #1b9e5a; } .watch .badge { background: #e8a317; }
+  .due .badge { background: #d63a3a; } .unknown .badge { background: #6b7a89; }
+  .meta { font-size: 12px; color: #5b6b7b; margin-top: 4px; }
+  #error { color: #b02020; font-weight: 600; }
+  h2 { font-size: 16px; margin: 28px 0 4px; }
+  .note { font-size: 12px; color: #5b6b7b; margin: 0 0 10px; }
+  .rank { background: #fff; border-radius: 10px; padding: 10px 16px; margin-bottom: 8px;
+          display: grid; grid-template-columns: 110px 1fr 90px; gap: 14px; align-items: center; font-size: 14px; }
+  .HIGH .badge { background: #d63a3a; } .MEDIUM .badge { background: #e8a317; } .LOW .badge { background: #1b9e5a; }
+  button { background: #12263a; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+  #alert { display: none; margin-top: 12px; padding: 16px; border-radius: 10px; background: #fff3cd;
+           border: 2px solid #e8a317; font-size: 18px; font-weight: 700; }
+  footer { font-size: 12px; color: #6b7a89; text-align: center; margin: 24px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>FleetPulse</h1>
+  <p id="rules">Loading...</p>
+</header>
+<main>
+  <div id="drop">Drop a fleet JSON file here (or click) to check your own cars. Showing the sample fleet.
+    <input id="file" type="file" accept=".json,application/json" hidden></div>
+  <div id="tiles"></div>
+  <div id="error"></div>
+  <div id="cars"></div>
+  <h2>Close calls + service: who gets looked at first</h2>
+  <p class="note">SIMULATED sample events. HIGH = overdue for service and had a close call; MEDIUM = one of the two
+    (or 2+ close calls). Real detection needs the car's own sensors or dashcam.</p>
+  <div id="ranking"></div>
+  <button id="simulate">Simulate a driver alert</button>
+  <div id="alert"></div>
+  <p class="note">Demo only: a real warning must run inside the vehicle, in milliseconds, not on a web page.</p>
+
+</main>
+<footer>KM-Waechter / Vossberg Mobility are fictional, built for teaching. Wear and flags come from the repo's real rules.</footer>
+<script>
+const LABEL = { ok: "OK", watch: "WATCH", due: "SERVICE DUE", unknown: "NO READING" };
+
+async function call(path, fleet) {
+  const opts = fleet ? { method: "POST", body: JSON.stringify(fleet) } : {};
+  const res = await fetch(path, opts);
+  return { ok: res.ok, data: await res.json() };
+}
+
+async function load(fleet) {
+  const [cars, summary, risk] = await Promise.all([call("/api/fleet", fleet), call("/api/summary", fleet), call("/api/close-calls", fleet)]);
+  document.getElementById("error").textContent = cars.ok ? "" : cars.data.error;
+  if (cars.ok && summary.ok && risk.ok) { render(cars.data); renderTiles(summary.data); renderRisk(risk.data); }
+}
+
+let events = [], nextEvent = 0;
+
+function renderRisk(r) {
+  events = r.events;
+  const box = document.getElementById("ranking");
+  box.replaceChildren();
+  for (const c of r.ranking) {
+    const row = document.createElement("div");
+    row.className = "rank " + c.priority;
+    const txt = `${c.close_calls} close call${c.close_calls === 1 ? "" : "s"}, ` +
+      (c.wear_percent === null ? "no service reading" : `${c.wear_percent.toFixed(0)}% worn${c.due ? " (service due)" : ""}`);
+    row.append(Object.assign(document.createElement("div"), { className: "id", textContent: c.id }),
+               Object.assign(document.createElement("div"), { textContent: txt }),
+               Object.assign(document.createElement("div"), { className: "badge", textContent: c.priority }));
+    box.appendChild(row);
+  }
+}
+
+document.getElementById("simulate").onclick = () => {
+  if (!events.length) return;
+  const e = events[nextEvent++ % events.length];
+  const box = document.getElementById("alert");
+  box.textContent = `\u26A0 ${e.message}   (simulated event from ${e.car_id})`;
+  box.style.display = "block";
+};
+
+
+function renderTiles(s) {
+  const tiles = document.getElementById("tiles");
+  tiles.replaceChildren();
+  for (const [value, label] of [[s.count, "cars in fleet"], [s.due, "due for service"],
+                                [s.average_wear.toFixed(1) + "%", "average wear (cars with a reading)"]]) {
+    const t = document.createElement("div");
+    t.className = "tile";
+    t.append(Object.assign(document.createElement("b"), { textContent: value }),
+             Object.assign(document.createElement("span"), { textContent: label }));
+    tiles.appendChild(t);
+  }
+}
+
+function render(data) {
+  document.getElementById("rules").textContent =
+    `Service interval ${data.rules.service_interval_km.toLocaleString()} km, flagged at ${data.rules.warn_at_percent}% wear`;
+  const box = document.getElementById("cars");
+  box.replaceChildren();
+  for (const car of data.cars) {
+    const row = document.createElement("div");
+    row.className = "car " + car.state;
+    const id = Object.assign(document.createElement("div"), { className: "id", textContent: car.id });
+    const mid = document.createElement("div");
+    const track = document.createElement("div");
+    track.className = "track";
+    const fill = document.createElement("div");
+    fill.className = "fill";
+    fill.style.width = car.wear_percent === null ? "0%" : Math.max(0, Math.min(100, car.wear_percent)) + "%";
+    track.appendChild(fill);
+    const meta = Object.assign(document.createElement("div"), { className: "meta",
+      textContent: car.wear_percent === null
+        ? `${car.odometer.toLocaleString()} km, no last-service reading`
+        : `${car.wear_percent.toFixed(1)}% worn, ${car.odometer.toLocaleString()} km` });
+    mid.append(track, meta);
+    const badge = Object.assign(document.createElement("div"), { className: "badge", textContent: LABEL[car.state] });
+    row.append(id, mid, badge);
+    box.appendChild(row);
+  }
+}
+
+const drop = document.getElementById("drop"), file = document.getElementById("file");
+async function readFile(f) {
+  try { await load(JSON.parse(await f.text())); }
+  catch { document.getElementById("error").textContent = "That file is not valid JSON."; }
+}
+drop.onclick = () => file.click();
+file.onchange = () => file.files[0] && readFile(file.files[0]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); readFile(e.dataTransfer.files[0]); };
+
+load();
+</script>
+</body>
+</html>
