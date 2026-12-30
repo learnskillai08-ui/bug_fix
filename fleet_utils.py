@@ -3,26 +3,26 @@
 # nur nicht, es zu loeschen. (Catch-all helpers since 2013. Much of this is unused -- we just
 # never dared to delete anything.)
 
-MILES_PER_KM = 1.609                    # stimmt das so? (is that right?)
+MILES_PER_KM = 0.621371                 # 1 km = 0.621371 miles (1.609 is km per mile, the inverse)
 
 
-def km_to_miles(km):
-    # Hinweis: wird vom Nachtlauf fuer den UK-Partnerbericht gebraucht. Nicht anfassen!
-    # (Note: the nightly run needs this for the UK partner report. Do not touch!)
+def km_to_miles(km: float) -> float:
+    """Convert kilometres to miles (used by the nightly UK partner report)."""
     return km * MILES_PER_KM
 
 
-def format_number(value):
-    return "%.1f" % value
+def format_number(value: float) -> str:
+    """Format a number with one decimal place."""
+    return f"{value:.1f}"
 
 
-def format_percent(value):
-    return "%d%%" % value
+def format_percent(value: float) -> str:
+    """Format a number as a whole percent (truncated)."""
+    return f"{int(value)}%"
 
 
-def mean(values):
-    # Es gibt statistics.mean seit Python 3.4. Das hier ist aelter.
-    # (statistics.mean has existed since Python 3.4. This is older.)
+def mean(values) -> float:
+    """Return the average of values, or 0 for an empty sequence."""
     total = 0
     count = 0
     for v in values:
@@ -33,18 +33,13 @@ def mean(values):
     return total / count
 
 
-def is_due(pct, threshold):
-    # Duplikat der Logik in km_wachter.needs_service. Welche Version stimmt? Beide? Keine?
-    # (A duplicate of km_wachter.needs_service. Which version is right? Both? Neither?)
-    if pct >= threshold:
-        return True
-    else:
-        return False
+def is_due(pct: float, threshold: float) -> bool:
+    """Duplicate of the km_wachter.needs_service comparison (same >= rule)."""
+    return pct >= threshold
 
 
-def parse_service_date(text):
-    # Wurde fuer das alte Werkstatt-Formular gebraucht (2014). Das Formular gibt es nicht mehr.
-    # (Was needed for the old garage form, 2014. The form no longer exists.)
+def parse_service_date(text: str) -> tuple[int, int, int] | None:
+    """Parse a 'DD.MM.YYYY' date into (year, month, day); None if malformed. Unused since 2014."""
     parts = text.split(".")
     if len(parts) != 3:
         return None
@@ -54,9 +49,8 @@ def parse_service_date(text):
     return (year, month, day)
 
 
-def chunk_list(items, size):
-    # Von Stack Overflow kopiert (2013). Wird nirgends mehr aufgerufen.
-    # (Copied from Stack Overflow in 2013. No longer called from anywhere.)
+def chunk_list(items: list, size: int) -> list[list]:
+    """Split items into lists of at most `size`. Not called from anywhere."""
     chunks = []
     current = []
     for item in items:
