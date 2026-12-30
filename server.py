@@ -9,6 +9,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from close_calls import close_calls_view
 from fleet_report import car_wear, fleet_summary
 from km_wachter import needs_service, SERVICE_INTERVAL_KM, WARN_AT_PERCENT
 
@@ -43,7 +44,7 @@ def summary_view(fleet: list[dict]) -> dict:
     return {**fleet_summary(fleet), "due_ids": [c["id"] for c in fleet if needs_service(c)]}
 
 
-VIEWS = {"/api/fleet": fleet_view, "/api/summary": summary_view}
+VIEWS = {"/api/fleet": fleet_view, "/api/summary": summary_view, "/api/close-calls": close_calls_view}
 
 
 def load_sample() -> list[dict]:

@@ -28,6 +28,14 @@
   .due .badge { background: #d63a3a; } .unknown .badge { background: #6b7a89; }
   .meta { font-size: 12px; color: #5b6b7b; margin-top: 4px; }
   #error { color: #b02020; font-weight: 600; }
+  h2 { font-size: 16px; margin: 28px 0 4px; }
+  .note { font-size: 12px; color: #5b6b7b; margin: 0 0 10px; }
+  .rank { background: #fff; border-radius: 10px; padding: 10px 16px; margin-bottom: 8px;
+          display: grid; grid-template-columns: 110px 1fr 90px; gap: 14px; align-items: center; font-size: 14px; }
+  .HIGH .badge { background: #d63a3a; } .MEDIUM .badge { background: #e8a317; } .LOW .badge { background: #1b9e5a; }
+  button { background: #12263a; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+  #alert { display: none; margin-top: 12px; padding: 16px; border-radius: 10px; background: #fff3cd;
+           border: 2px solid #e8a317; font-size: 18px; font-weight: 700; }
   footer { font-size: 12px; color: #6b7a89; text-align: center; margin: 24px 0; }
 </style>
 </head>
@@ -42,6 +50,14 @@
   <div id="tiles"></div>
   <div id="error"></div>
   <div id="cars"></div>
+  <h2>Close calls + service: who gets looked at first</h2>
+  <p class="note">SIMULATED sample events. HIGH = overdue for service and had a close call; MEDIUM = one of the two
+    (or 2+ close calls). Real detection needs the car's own sensors or dashcam.</p>
+  <div id="ranking"></div>
+  <button id="simulate">Simulate a driver alert</button>
+  <div id="alert"></div>
+  <p class="note">Demo only: a real warning must run inside the vehicle, in milliseconds, not on a web page.</p>
+
 </main>
 <footer>KM-Waechter / Vossberg Mobility are fictional, built for teaching. Wear and flags come from the repo's real rules.</footer>
 <script>
@@ -54,10 +70,37 @@ async function call(path, fleet) {
 }
 
 async function load(fleet) {
-  const [cars, summary] = await Promise.all([call("/api/fleet", fleet), call("/api/summary", fleet)]);
+  const [cars, summary, risk] = await Promise.all([call("/api/fleet", fleet), call("/api/summary", fleet), call("/api/close-calls", fleet)]);
   document.getElementById("error").textContent = cars.ok ? "" : cars.data.error;
-  if (cars.ok && summary.ok) { render(cars.data); renderTiles(summary.data); }
+  if (cars.ok && summary.ok && risk.ok) { render(cars.data); renderTiles(summary.data); renderRisk(risk.data); }
 }
+
+let events = [], nextEvent = 0;
+
+function renderRisk(r) {
+  events = r.events;
+  const box = document.getElementById("ranking");
+  box.replaceChildren();
+  for (const c of r.ranking) {
+    const row = document.createElement("div");
+    row.className = "rank " + c.priority;
+    const txt = `${c.close_calls} close call${c.close_calls === 1 ? "" : "s"}, ` +
+      (c.wear_percent === null ? "no service reading" : `${c.wear_percent.toFixed(0)}% worn${c.due ? " (service due)" : ""}`);
+    row.append(Object.assign(document.createElement("div"), { className: "id", textContent: c.id }),
+               Object.assign(document.createElement("div"), { textContent: txt }),
+               Object.assign(document.createElement("div"), { className: "badge", textContent: c.priority }));
+    box.appendChild(row);
+  }
+}
+
+document.getElementById("simulate").onclick = () => {
+  if (!events.length) return;
+  const e = events[nextEvent++ % events.length];
+  const box = document.getElementById("alert");
+  box.textContent = `\u26A0 ${e.message}   (simulated event from ${e.car_id})`;
+  box.style.display = "block";
+};
+
 
 function renderTiles(s) {
   const tiles = document.getElementById("tiles");
